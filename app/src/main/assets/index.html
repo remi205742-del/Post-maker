@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{font-family:sans-serif;margin:0;padding:12px;background:#eee}
-canvas{width:100%;border:1px solid #bbb}
+canvas{display:block;margin:0 auto;max-width:100%;max-height:42vh;border:1px solid #bbb}
+#prev{position:sticky;top:0;background:#eee;padding:8px 0;z-index:5}
 input,textarea,select,button{width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin-top:4px}
 input[type=checkbox]{width:auto}
 label{display:block;margin-top:10px}
 button{background:#111;color:#fff;border:0;border-radius:8px;margin-top:14px}
 details{margin-top:14px;background:#fff;border-radius:8px;padding:10px}
 summary{font-weight:700}
-.sw{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.sw button{width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
+.sw{display:flex;gap:8px;margin-top:6px;overflow-x:auto;padding-bottom:4px}
+.sw button{flex:0 0 34px;width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
 </style>
 </head>
 <body>
-<canvas id="c" width="1080" height="1350"></canvas>
+<div id="prev"><canvas id="c" width="1080" height="1350"></canvas></div>
 <label>Style<select id="style"><option value="dark">Black</option><option value="light">White</option></select></label>
 <label>Text<textarea id="text" rows="7">Type your post here.
 
@@ -31,18 +32,23 @@ Leave an empty line between ideas.</textarea></label>
 <label>Image size<select id="ratio"><option value="1350">Portrait 4:5</option><option value="1080">Square 1:1</option><option value="1920">Story 9:16</option></select></label>
 <label>Font<select id="font"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Cursive</option></select></label>
 <label>Text weight<select id="weight"><option value="400">Regular</option><option value="500">Medium</option><option value="700">Bold</option></select></label>
-<label>Largest text size<input id="size" type="range" min="28" max="120" value="56"></label>
-<label>Line spacing<input id="space" type="range" min="1.1" max="2" step="0.05" value="1.4"></label>
-<label>Side margin<input id="margin" type="range" min="40" max="160" value="80"></label>
+<label>Largest text size: <span id="sizeV"></span><input id="size" type="range" min="28" max="120" value="56"></label>
+<label>Line spacing: <span id="spaceV"></span><input id="space" type="range" min="1.1" max="2" step="0.05" value="1.4"></label>
+<label>Side margin: <span id="marginV"></span><input id="margin" type="range" min="40" max="160" value="80"></label>
 <label>Text alignment<select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
 <label>Photo shape<select id="shape"><option value="circle">Circle</option><option value="square">Square</option><option value="none">Hidden</option></select></label>
 <label>Background colour<input id="bg" placeholder="Style default, or #hex"></label>
 <label>Text colour<input id="fg" placeholder="Style default, or #hex"></label>
 <label>Handle colour<input id="sub" placeholder="Style default, or #hex"></label>
 <label>Tick colour<input id="blue" placeholder="Default, or #hex"></label>
+<label>Preset name<input id="pname" placeholder="e.g. Green quote"></label>
+<button id="psave">Save preset</button>
+<label>Saved presets<select id="plist"></select></label>
+<button id="pdel">Delete preset</button>
 <button id="reset">Reset customization</button>
 </details>
 <button id="save">Save image</button>
+<button id="share">Share</button>
 <script>
 const $ = id => document.getElementById(id);
 const c = $('c'), x = c.getContext('2d');
@@ -90,6 +96,7 @@ function fit(text, weight, size, width, font) {
 }
 
 function draw() {
+  for (const id of ['size', 'space', 'margin']) $(id + 'V').textContent = $(id).value;
   const dark = $('style').value === 'dark';
   const H = +$('ratio').value, m = +$('margin').value, W = 1080 - 2 * m;
   if (c.height !== H) c.height = H;
@@ -224,11 +231,44 @@ $('photo').onchange = e => {
   r.readAsDataURL(f);
 };
 
-$('save').onclick = () => {
+function output(send) {
   draw();
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
-  Android.save(c.toDataURL('image/png').split(',')[1], 'post_' + stamp + '.png');
+  send(c.toDataURL('image/png').split(',')[1], 'post_' + stamp + '.png');
+}
+$('save').onclick = () => output((d, n) => Android.save(d, n));
+$('share').onclick = () => output((d, n) => Android.share(d, n));
+
+let presets = {};
+try { presets = JSON.parse(localStorage.getItem('presets')) || {}; } catch (e) {}
+
+function listPresets(selected) {
+  $('plist').replaceChildren(new Option('Choose a preset', ''), ...Object.keys(presets).map(n => new Option(n, n)));
+  $('plist').value = selected || '';
+}
+
+$('psave').onclick = () => {
+  const n = $('pname').value.trim() || 'Preset ' + (Object.keys(presets).length + 1);
+  presets[n] = {};
+  for (const id of ['style', ...custom]) presets[n][id] = $(id).value;
+  store('presets', JSON.stringify(presets));
+  $('pname').value = '';
+  listPresets(n);
 };
+
+$('plist').onchange = () => {
+  const p = presets[$('plist').value];
+  if (!p) return;
+  for (const id of ['style', ...custom]) { $(id).value = p[id]; store(id, p[id]); }
+  draw();
+};
+
+$('pdel').onclick = () => {
+  delete presets[$('plist').value];
+  store('presets', JSON.stringify(presets));
+  listPresets();
+};
+listPresets();
 
 draw();
 </script>
