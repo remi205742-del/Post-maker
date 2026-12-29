@@ -14,6 +14,10 @@ button{background:#111;color:#fff;border:0;border-radius:8px;margin-top:14px}
 details{margin-top:14px;background:#fff;border-radius:8px;padding:10px}
 summary{font-weight:700}
 .sw{display:flex;gap:8px;margin-top:6px;overflow-x:auto;padding-bottom:4px}
+.item{display:flex;gap:10px;align-items:center;margin-top:10px}
+.item img{width:64px;border:1px solid #bbb}
+.item div{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.item button{width:auto;margin:0;padding:8px 10px}
 .sw button{flex:0 0 34px;width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
 </style>
 </head>
@@ -49,6 +53,10 @@ Leave an empty line between ideas.</textarea></label>
 </details>
 <button id="save">Save image</button>
 <button id="share">Share</button>
+<details>
+<summary>History</summary>
+<div id="hist"></div>
+</details>
 <script>
 const $ = id => document.getElementById(id);
 const c = $('c'), x = c.getContext('2d');
@@ -231,8 +239,72 @@ $('photo').onchange = e => {
   r.readAsDataURL(f);
 };
 
+let past = [];
+try { past = JSON.parse(localStorage.getItem('history')) || []; } catch (e) {}
+
+function writeHistory() {
+  for (;;) {
+    try { localStorage.setItem('history', JSON.stringify(past)); return; }
+    catch (e) { if (!past.length) return; past.pop(); }
+  }
+}
+
+function remember() {
+  const data = { tick: $('tick').checked };
+  for (const id of keep) data[id] = $(id).value;
+  const t = document.createElement('canvas');
+  t.width = 216;
+  t.height = Math.round(216 * c.height / c.width);
+  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+  const key = JSON.stringify(data);
+  past = past.filter(p => JSON.stringify(p.data) !== key);
+  past.unshift({ time: Date.now(), data, thumb: t.toDataURL('image/jpeg', 0.7) });
+  past = past.slice(0, 30);
+  writeHistory();
+  listHistory();
+}
+
+function openPost(p) {
+  if (!confirm('Replace what is on screen with this post?')) return;
+  for (const id of keep) { $(id).value = p.data[id]; store(id, p.data[id]); }
+  $('tick').checked = p.data.tick;
+  store('tick', p.data.tick ? '1' : '0');
+  draw();
+  window.scrollTo(0, 0);
+}
+
+function listHistory() {
+  if (!past.length) { $('hist').textContent = 'Saved and shared posts appear here.'; return; }
+  $('hist').replaceChildren(...past.map(p => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const pic = new Image();
+    pic.src = p.thumb;
+    const label = document.createElement('div');
+    label.textContent = p.data.text;
+    const date = document.createElement('small');
+    date.textContent = new Date(p.time).toLocaleString();
+    label.append(document.createElement('br'), date);
+    const open = document.createElement('button');
+    open.textContent = 'Open';
+    open.onclick = () => openPost(p);
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.onclick = () => {
+      if (!confirm('Delete this post from history?')) return;
+      past = past.filter(q => q !== p);
+      writeHistory();
+      listHistory();
+    };
+    row.append(pic, label, open, del);
+    return row;
+  }));
+}
+listHistory();
+
 function output(send) {
   draw();
+  remember();
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   send(c.toDataURL('image/png').split(',')[1], 'post_' + stamp + '.png');
 }
