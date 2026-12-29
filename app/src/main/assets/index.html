@@ -10,11 +10,15 @@ input,textarea,select,button{width:100%;box-sizing:border-box;font-size:16px;pad
 input[type=checkbox]{width:auto}
 label{display:block;margin-top:10px}
 button{background:#111;color:#fff;border:0;border-radius:8px;margin-top:14px}
+details{margin-top:14px;background:#fff;border-radius:8px;padding:10px}
+summary{font-weight:700}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.sw button{width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
 </style>
 </head>
 <body>
 <canvas id="c" width="1080" height="1350"></canvas>
-<label>Style<select id="style"><option value="dark">Black</option><option value="light">White, big bold</option></select></label>
+<label>Style<select id="style"><option value="dark">Black</option><option value="light">White</option></select></label>
 <label>Text<textarea id="text" rows="7">Type your post here.
 
 Leave an empty line between ideas.</textarea></label>
@@ -22,11 +26,30 @@ Leave an empty line between ideas.</textarea></label>
 <label>Handle<input id="handle" placeholder="@yourhandle"></label>
 <label>Photo<input id="photo" type="file" accept="image/*"></label>
 <label><input id="tick" type="checkbox"> Blue tick</label>
+<details>
+<summary>Customize</summary>
+<label>Image size<select id="ratio"><option value="1350">Portrait 4:5</option><option value="1080">Square 1:1</option><option value="1920">Story 9:16</option></select></label>
+<label>Font<select id="font"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Cursive</option></select></label>
+<label>Text weight<select id="weight"><option value="400">Regular</option><option value="500">Medium</option><option value="700">Bold</option></select></label>
+<label>Largest text size<input id="size" type="range" min="28" max="120" value="56"></label>
+<label>Line spacing<input id="space" type="range" min="1.1" max="2" step="0.05" value="1.4"></label>
+<label>Side margin<input id="margin" type="range" min="40" max="160" value="80"></label>
+<label>Text alignment<select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+<label>Photo shape<select id="shape"><option value="circle">Circle</option><option value="square">Square</option><option value="none">Hidden</option></select></label>
+<label>Background colour<input id="bg" placeholder="Style default, or #hex"></label>
+<label>Text colour<input id="fg" placeholder="Style default, or #hex"></label>
+<label>Handle colour<input id="sub" placeholder="Style default, or #hex"></label>
+<label>Tick colour<input id="blue" placeholder="Default, or #hex"></label>
+<button id="reset">Reset customization</button>
+</details>
 <button id="save">Save image</button>
 <script>
 const $ = id => document.getElementById(id);
 const c = $('c'), x = c.getContext('2d');
-const keep = ['style', 'text', 'name', 'handle'];
+const custom = ['ratio', 'font', 'weight', 'size', 'space', 'margin', 'align', 'shape', 'bg', 'fg', 'sub', 'blue'];
+const keep = ['style', 'text', 'name', 'handle', ...custom];
+const colors = ['bg', 'fg', 'sub', 'blue'];
+const palette = ['#000000', '#ffffff', '#15202b', '#f5efe0', '#0b3d2e', '#7a1f2b', '#1d9bf0', '#ffd400', '#888888'];
 let img = null;
 
 function loadPhoto(src) {
@@ -56,48 +79,64 @@ function wrap(text, width) {
   return out;
 }
 
+function pick(id, fallback) {
+  const v = $(id).value.trim();
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : fallback;
+}
+
+function fit(text, weight, size, width, font) {
+  x.font = weight + ' ' + size + 'px ' + font;
+  while (x.measureText(text).width > width && size > 8) x.font = weight + ' ' + (--size) + 'px ' + font;
+}
+
 function draw() {
   const dark = $('style').value === 'dark';
-  const fg = dark ? '#fff' : '#000';
-  x.fillStyle = dark ? '#000' : '#fff';
-  x.fillRect(0, 0, 1080, 1350);
+  const H = +$('ratio').value, m = +$('margin').value, W = 1080 - 2 * m;
+  if (c.height !== H) c.height = H;
+  const fg = pick('fg', dark ? '#fff' : '#000');
+  const font = $('font').value, weight = $('weight').value, gapY = +$('space').value;
+  x.textAlign = 'left';
+  x.fillStyle = pick('bg', dark ? '#000' : '#fff');
+  x.fillRect(0, 0, 1080, H);
 
-  const body = dark ? $('text').value : $('text').value.toUpperCase();
-  const weight = dark ? '400' : '700';
-  let size = dark ? 56 : 84, lines;
+  const body = $('text').value;
+  const head = 180, gap = 60, room = H - 390;
+  let size = +$('size').value, lines;
   for (;;) {
-    x.font = weight + ' ' + size + 'px sans-serif';
-    lines = wrap(body, 920);
-    if (lines.length * size * 1.4 <= 960 || size <= 24) break;
-    size -= 2;
+    x.font = weight + ' ' + size + 'px ' + font;
+    lines = wrap(body, W);
+    if (lines.length * size * gapY <= room || size <= 4) break;
+    size -= 1;
   }
-  const head = 180, gap = 60;
-  const total = head + gap + lines.length * size * 1.4;
-  const top = Math.max(40, (1350 - total) / 2);
+  const total = head + gap + lines.length * size * gapY;
+  const top = Math.max(40, (H - total) / 2);
 
-  x.save();
-  x.beginPath();
-  x.arc(170, top + 90, 90, 0, Math.PI * 2);
-  x.clip();
-  x.fillStyle = '#888';
-  x.fillRect(80, top, 180, 180);
-  if (img) {
-    const s = Math.min(img.width, img.height);
-    x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 80, top, 180, 180);
+  const shape = $('shape').value;
+  if (shape !== 'none') {
+    x.save();
+    x.beginPath();
+    if (shape === 'circle') x.arc(m + 90, top + 90, 90, 0, Math.PI * 2);
+    else x.rect(m, top, 180, 180);
+    x.clip();
+    x.fillStyle = '#888';
+    x.fillRect(m, top, 180, 180);
+    if (img) {
+      const s = Math.min(img.width, img.height);
+      x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, m, top, 180, 180);
+    }
+    x.restore();
   }
-  x.restore();
 
   x.textBaseline = 'middle';
+  const nx = shape === 'none' ? m : m + 215;
   const handle = $('handle').value.trim();
   const ny = top + (handle ? 65 : 90);
-  let ns = 50;
-  x.font = '700 ' + ns + 'px sans-serif';
-  while (x.measureText($('name').value).width > 640 && ns > 24) x.font = '700 ' + (--ns) + 'px sans-serif';
+  fit($('name').value, '700', 50, W - 280, font);
   x.fillStyle = fg;
-  x.fillText($('name').value, 295, ny);
+  x.fillText($('name').value, nx, ny);
   if ($('tick').checked) {
-    const bx = 295 + x.measureText($('name').value).width + 40;
-    x.fillStyle = '#1d9bf0';
+    const bx = nx + x.measureText($('name').value).width + 40;
+    x.fillStyle = pick('blue', '#1d9bf0');
     x.beginPath();
     x.arc(bx, ny, 24, 0, Math.PI * 2);
     x.fill();
@@ -110,33 +149,60 @@ function draw() {
     x.stroke();
   }
   if (handle) {
-    x.fillStyle = dark ? '#aaa' : '#555';
-    x.font = '400 40px sans-serif';
-    x.fillText(handle, 295, top + 125);
+    x.fillStyle = pick('sub', dark ? '#aaa' : '#555');
+    fit(handle, '400', 40, W - 215, font);
+    x.fillText(handle, nx, top + 125);
   }
 
+  const align = $('align').value;
+  const tx = align === 'left' ? m : align === 'center' ? 540 : 1080 - m;
+  x.textAlign = align;
   x.fillStyle = fg;
-  x.font = weight + ' ' + size + 'px sans-serif';
+  x.font = weight + ' ' + size + 'px ' + font;
   x.textBaseline = 'top';
-  lines.forEach((l, i) => x.fillText(l, 80, top + head + gap + i * size * 1.4));
+  lines.forEach((l, i) => x.fillText(l, tx, top + head + gap + i * size * gapY));
 }
 
-for (const id of keep) {
-  try { const v = localStorage.getItem(id); if (v !== null) $(id).value = v; } catch (e) {}
-  $(id).addEventListener('input', () => {
-    try { localStorage.setItem(id, $(id).value); } catch (e) {}
-    draw();
-  });
+function store(id, v) {
+  try { localStorage.setItem(id, v); } catch (e) {}
 }
+
+const defaults = {};
+for (const id of keep) {
+  defaults[id] = $(id).value;
+  try { const v = localStorage.getItem(id); if (v !== null) $(id).value = v; } catch (e) {}
+  $(id).addEventListener('input', () => { store(id, $(id).value); draw(); });
+}
+
+for (const id of colors) {
+  const row = document.createElement('div');
+  row.className = 'sw';
+  for (const col of palette) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.background = col;
+    b.onclick = () => { $(id).value = col; store(id, col); draw(); };
+    row.appendChild(b);
+  }
+  $(id).parentNode.after(row);
+}
+
+$('style').addEventListener('change', () => {
+  for (const id of colors) { $(id).value = ''; store(id, ''); }
+  draw();
+});
+
+$('reset').onclick = () => {
+  for (const id of custom) { $(id).value = defaults[id]; store(id, defaults[id]); }
+  draw();
+};
+
 try {
   $('tick').checked = localStorage.getItem('tick') === '1';
   const p = localStorage.getItem('photo');
   if (p) loadPhoto(p);
 } catch (e) {}
-$('tick').onchange = () => {
-  try { localStorage.setItem('tick', $('tick').checked ? '1' : '0'); } catch (e) {}
-  draw();
-};
+$('tick').onchange = () => { store('tick', $('tick').checked ? '1' : '0'); draw(); };
 
 $('photo').onchange = e => {
   const f = e.target.files[0];
@@ -150,7 +216,7 @@ $('photo').onchange = e => {
       t.width = t.height = 400;
       t.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 400, 400);
       const data = t.toDataURL('image/jpeg', 0.9);
-      try { localStorage.setItem('photo', data); } catch (err) {}
+      store('photo', data);
       loadPhoto(data);
     };
     i.src = r.result;
