@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.teesquarex.postmaker'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.teesquarex.postmaker'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        debug {
+            storeFile file('key.p12')
+            storeType 'pkcs12'
+            storePassword 'postmaker'
+            keyAlias 'app'
+            keyPassword 'postmaker'
+        }
+    }
+}

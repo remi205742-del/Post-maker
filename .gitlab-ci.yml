@@ -1,0 +1,22 @@
+build:
+  image: eclipse-temurin:17-jdk
+  timeout: 30m
+  variables:
+    ANDROID_HOME: /opt/sdk
+  script:
+    - apt-get update -qq && apt-get install -y -qq curl unzip > /dev/null
+    - mkdir -p $ANDROID_HOME/cmdline-tools
+    - curl -fsSLo /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+    - unzip -q /tmp/tools.zip -d $ANDROID_HOME/cmdline-tools
+    - mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+    - yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+    - $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
+    - curl -fsSLo /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+    - unzip -q /tmp/gradle.zip -d /opt
+    - test -f app/key.p12 || keytool -genkeypair -keystore app/key.p12 -storetype pkcs12 -alias app -keyalg RSA -keysize 2048 -validity 10000 -storepass postmaker -keypass postmaker -dname CN=PostMaker
+    - /opt/gradle-8.7/bin/gradle --no-daemon assembleDebug
+    - cp app/build/outputs/apk/debug/app-debug.apk post-maker.apk
+  artifacts:
+    paths:
+      - post-maker.apk
+      - app/key.p12
