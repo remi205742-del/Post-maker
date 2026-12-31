@@ -19,6 +19,17 @@ summary{font-weight:700}
 .item div{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .item button{width:auto;margin:0;padding:8px 10px}
 .sw button{flex:0 0 34px;width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
+#ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#ask[hidden]{display:none}
+#ask .sheet{background:#fff;width:100%;max-width:520px;box-sizing:border-box;padding:12px 20px 24px;border-radius:20px 20px 0 0;animation:up .2s ease-out}
+#ask .grip{width:40px;height:4px;border-radius:2px;background:#ddd;margin:0 auto 16px}
+#askTitle{margin:0 0 6px;font-size:20px}
+#askText{margin:0 0 8px;color:#666;line-height:1.4}
+#ask .row{display:flex;gap:12px}
+#ask button{padding:14px;border-radius:12px;font-weight:700}
+#askNo{background:#f0f0f0;color:#111}
+#askYes.danger{background:#c62828}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
 </style>
 </head>
 <body>
@@ -59,6 +70,14 @@ Leave an empty line between ideas.</textarea></label>
 <summary>History</summary>
 <div id="hist"></div>
 </details>
+<div id="ask" hidden>
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+<div class="grip"></div>
+<h2 id="askTitle"></h2>
+<p id="askText"></p>
+<div class="row"><button id="askNo">Cancel</button><button id="askYes"></button></div>
+</div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const c = $('c'), x = c.getContext('2d');
@@ -68,6 +87,20 @@ const colors = ['bg', 'fg', 'sub', 'blue'];
 const palette = ['#000000', '#ffffff', '#15202b', '#f5efe0', '#0b3d2e', '#7a1f2b', '#1d9bf0', '#ffd400', '#888888'];
 const tickPalette = ['#16a34a', '#000000', '#ffffff', '#ffd400', '#7a1f2b', '#888888'];
 let img = null;
+
+function ask(title, text, action, danger) {
+  $('askTitle').textContent = title;
+  $('askText').textContent = text;
+  $('askYes').textContent = action;
+  $('askYes').className = danger ? 'danger' : '';
+  $('ask').hidden = false;
+  return new Promise(done => {
+    const close = answer => { $('ask').hidden = true; done(answer); };
+    $('askYes').onclick = () => close(true);
+    $('askNo').onclick = () => close(false);
+    $('ask').onclick = e => { if (e.target === $('ask')) close(false); };
+  });
+}
 
 function loadPhoto(src) {
   const i = new Image();
@@ -240,8 +273,8 @@ $('photo').onchange = e => {
   r.readAsDataURL(f);
 };
 
-$('nophoto').onclick = () => {
-  if (!img || !confirm('Remove the photo?')) return;
+$('nophoto').onclick = async () => {
+  if (!img || !await ask('Remove photo?', 'The post will show no picture.', 'Remove', true)) return;
   img = null;
   $('photo').value = '';
   try { localStorage.removeItem('photo'); } catch (e) {}
@@ -257,10 +290,10 @@ const templates = {
   'Motivation': { text: 'Start before you are ready.\n\nImprove as you go.', weight: '700', size: '80' }
 };
 for (const n of Object.keys(templates)) $('template').add(new Option(n, n));
-$('template').onchange = () => {
+$('template').onchange = async () => {
   const t = templates[$('template').value];
   $('template').value = '';
-  if (!t || !confirm('Replace the current text and design with this template?')) return;
+  if (!t || !await ask('Use this template?', 'Your current text and design will be replaced.', 'Use template')) return;
   for (const id of ['style', 'text', ...custom]) {
     $(id).value = id in t ? t[id] : defaults[id];
     store(id, $(id).value);
@@ -293,8 +326,8 @@ function remember() {
   listHistory();
 }
 
-function openPost(p) {
-  if (!confirm('Replace what is on screen with this post?')) return;
+async function openPost(p) {
+  if (!await ask('Open this post?', 'What is on screen will be replaced.', 'Open')) return;
   for (const id of keep) { $(id).value = p.data[id]; store(id, p.data[id]); }
   $('tick').checked = p.data.tick;
   store('tick', p.data.tick ? '1' : '0');
@@ -319,8 +352,8 @@ function listHistory() {
     open.onclick = () => openPost(p);
     const del = document.createElement('button');
     del.textContent = 'Delete';
-    del.onclick = () => {
-      if (!confirm('Delete this post from history?')) return;
+    del.onclick = async () => {
+      if (!await ask('Delete post?', 'This cannot be undone.', 'Delete', true)) return;
       past = past.filter(q => q !== p);
       writeHistory();
       listHistory();
@@ -364,7 +397,8 @@ $('plist').onchange = () => {
   draw();
 };
 
-$('pdel').onclick = () => {
+$('pdel').onclick = async () => {
+  if (!presets[$('plist').value] || !await ask('Delete preset?', 'This cannot be undone.', 'Delete', true)) return;
   delete presets[$('plist').value];
   store('presets', JSON.stringify(presets));
   listPresets();
