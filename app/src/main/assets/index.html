@@ -4,21 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{font-family:sans-serif;margin:0;padding:12px;background:#eee}
-canvas{display:block;margin:0 auto;max-width:100%;max-height:42vh;border:1px solid #bbb}
-#prev{position:sticky;top:0;background:#eee;padding:8px 0;z-index:5}
-input,textarea,select,button{width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin-top:4px}
-input[type=checkbox]{width:auto}
-label{display:block;margin-top:10px}
-button{background:#111;color:#fff;border:0;border-radius:8px;margin-top:14px}
-details{margin-top:14px;background:#fff;border-radius:8px;padding:10px}
+:root{--ink:#111318;--mute:#6b7280;--line:#e5e7eb;--accent:#16a34a}
+body{font-family:sans-serif;margin:0;padding:0 16px 100px;background:#f6f7f9;color:var(--ink)}
+canvas{display:block;margin:0 auto;max-width:100%;max-height:40vh;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+#prev{position:sticky;top:0;background:#f6f7f9;padding:16px 0 12px;z-index:5}
+input,textarea,select,button{width:100%;box-sizing:border-box;font:16px sans-serif;padding:13px 14px;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+input[type=checkbox]{width:22px;height:22px;margin:0 10px 0 0;vertical-align:middle;accent-color:var(--accent)}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+label{display:block;margin-top:14px;font-size:13px;font-weight:700;color:var(--mute)}
+button{background:#fff;font-weight:700;margin-top:12px}
+details{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
 summary{font-weight:700}
-.sw{display:flex;gap:8px;margin-top:6px;overflow-x:auto;padding-bottom:4px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:12px;padding:12px 16px;background:#fff;border-top:1px solid var(--line)}
+.bar button{margin:0;padding:15px}
+#share{background:var(--ink);border-color:var(--ink);color:#fff}
+.sw{display:flex;gap:8px;margin-top:8px;overflow-x:auto;padding-bottom:4px}
 .item{display:flex;gap:10px;align-items:center;margin-top:10px}
-.item img{width:64px;border:1px solid #bbb}
+.item img{width:64px;border-radius:8px}
 .item div{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .item button{width:auto;margin:0;padding:8px 10px}
-.sw button{flex:0 0 34px;width:34px;height:34px;margin:0;border:1px solid #999;border-radius:50%}
+.sw button{flex:0 0 34px;width:34px;height:34px;margin:0;padding:0;border:1px solid #bbb;border-radius:50%}
 #ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 #ask[hidden]{display:none}
 #ask .sheet{background:#fff;width:100%;max-width:520px;box-sizing:border-box;padding:12px 20px 24px;border-radius:20px 20px 0 0;animation:up .2s ease-out}
@@ -26,8 +32,9 @@ summary{font-weight:700}
 #askTitle{margin:0 0 6px;font-size:20px}
 #askText{margin:0 0 8px;color:#666;line-height:1.4}
 #ask .row{display:flex;gap:12px}
-#ask button{padding:14px;border-radius:12px;font-weight:700}
-#askNo{background:#f0f0f0;color:#111}
+#ask button{padding:14px;border:0}
+#askNo{background:#f0f0f0}
+#askYes{background:#111318;color:#fff}
 #askYes.danger{background:#c62828}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 </style>
@@ -49,10 +56,10 @@ Leave an empty line between ideas.</textarea></label>
 <label>Image size<select id="ratio"><option value="1350">Portrait 4:5</option><option value="1080">Square 1:1</option><option value="1920">Story 9:16</option></select></label>
 <label>Font<select id="font"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Cursive</option></select></label>
 <label>Text weight<select id="weight"><option value="400">Regular</option><option value="500">Medium</option><option value="700">Bold</option></select></label>
-<label>Largest text size: <span id="sizeV"></span><input id="size" type="range" min="28" max="120" value="56"></label>
+<label>Largest text size: <span id="sizeV"></span><input id="size" type="range" min="28" max="140" value="110"></label>
 <label>Line spacing: <span id="spaceV"></span><input id="space" type="range" min="1.1" max="2" step="0.05" value="1.4"></label>
 <label>Side margin: <span id="marginV"></span><input id="margin" type="range" min="40" max="160" value="80"></label>
-<label>Text alignment<select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+<label>Text alignment<select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option><option value="justify">Justified</option></select></label>
 <label>Photo shape<select id="shape"><option value="circle">Circle</option><option value="square">Square</option><option value="none">Hidden</option></select></label>
 <label>Background colour<input id="bg" placeholder="Style default, or #hex"></label>
 <label>Text colour<input id="fg" placeholder="Style default, or #hex"></label>
@@ -64,12 +71,11 @@ Leave an empty line between ideas.</textarea></label>
 <button id="pdel">Delete preset</button>
 <button id="reset">Reset customization</button>
 </details>
-<button id="save">Save image</button>
-<button id="share">Share</button>
 <details>
 <summary>History</summary>
 <div id="hist"></div>
 </details>
+<div class="bar"><button id="save">Save image</button><button id="share">Share</button></div>
 <div id="ask" hidden>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="askTitle">
 <div class="grip"></div>
@@ -147,7 +153,7 @@ function draw() {
   const fg = pick('fg', dark ? '#fff' : '#000');
   const font = $('font').value, weight = $('weight').value, gapY = +$('space').value;
   x.textAlign = 'left';
-  x.fillStyle = pick('bg', dark ? '#000' : '#fff');
+  x.fillStyle = pick('bg', dark ? '#000' : '#fdf9f8');
   x.fillRect(0, 0, 1080, H);
 
   const body = $('text').value;
@@ -179,42 +185,64 @@ function draw() {
   x.textBaseline = 'middle';
   const nx = shape === 'none' || !img ? m : m + 215;
   const handle = $('handle').value.trim();
-  const ny = top + (handle ? 65 : 90);
-  fit($('name').value, '700', 50, W - 280, font);
-  x.fillStyle = fg;
-  x.fillText($('name').value, nx, ny);
-  if ($('tick').checked) {
-    const bx = nx + x.measureText($('name').value).width + 40;
+  const name = $('name').value.trim();
+  const tick = $('tick').checked;
+  const room2 = 1080 - m - nx - (tick ? 70 : 0);
+  const mark = (bx, by) => {
     x.fillStyle = pick('blue', '#16a34a').replace(/^#1d9bf0$/i, '#16a34a');
     x.beginPath();
-    x.arc(bx, ny, 24, 0, Math.PI * 2);
+    x.arc(bx, by, 23, 0, Math.PI * 2);
     x.fill();
     x.strokeStyle = '#fff';
     x.lineWidth = 6;
     x.beginPath();
-    x.moveTo(bx - 11, ny);
-    x.lineTo(bx - 3, ny + 9);
-    x.lineTo(bx + 12, ny - 8);
+    x.moveTo(bx - 11, by);
+    x.lineTo(bx - 3, by + 9);
+    x.lineTo(bx + 12, by - 8);
     x.stroke();
-  }
-  if (handle) {
-    x.fillStyle = pick('sub', dark ? '#aaa' : '#555');
-    fit(handle, '400', 40, W - 215, font);
-    x.fillText(handle, nx, top + 125);
+  };
+  const row = (text, y, weight2, size2, colour, badge) => {
+    x.fillStyle = colour;
+    fit(text, weight2, size2, room2, font);
+    x.fillText(text, nx, y);
+    if (badge) mark(nx + x.measureText(text).width + 40, y);
+  };
+  const subColour = pick('sub', dark ? '#aaa' : '#444');
+  if (name && handle) {
+    row(name, top + 62, '700', 54, fg, tick);
+    row(handle, top + 124, '400', 42, subColour, false);
+  } else if (name) {
+    row(name, top + 90, '700', 54, fg, tick);
+  } else if (handle) {
+    row(handle, top + 90, '700', 48, fg, tick);
+  } else if (tick) {
+    mark(nx + 25, top + 90);
   }
 
   const align = $('align').value;
-  const tx = align === 'left' ? m : align === 'center' ? 540 : 1080 - m;
-  x.textAlign = align;
+  const tx = align === 'left' || align === 'justify' ? m : align === 'center' ? 540 : 1080 - m;
+  x.textAlign = align === 'justify' ? 'left' : align;
   x.fillStyle = fg;
   x.font = weight + ' ' + size + 'px ' + font;
   x.textBaseline = 'top';
-  lines.forEach((l, i) => x.fillText(l, tx, top + head + gap + i * size * gapY));
+  lines.forEach((l, i) => {
+    const y = top + head + gap + i * size * gapY;
+    const words = l.split(' ');
+    const full = x.measureText(l).width > W * 0.7;
+    if (align !== 'justify' || words.length < 2 || !lines[i + 1] || !full) { x.fillText(l, tx, y); return; }
+    const space = (W - words.reduce((sum, w) => sum + x.measureText(w).width, 0)) / (words.length - 1);
+    let wx = m;
+    for (const w of words) { x.fillText(w, wx, y); wx += x.measureText(w).width + space; }
+  });
 }
 
 function store(id, v) {
   try { localStorage.setItem(id, v); } catch (e) {}
 }
+
+try {
+  if (!localStorage.getItem('v16')) { localStorage.removeItem('size'); localStorage.setItem('v16', '1'); }
+} catch (e) {}
 
 const defaults = {};
 for (const id of keep) {
@@ -287,7 +315,7 @@ const templates = {
   'Campus notice': { text: 'NOTICE\n\nSubject:\nDate:\nTime:\nVenue:\n\nPlease be punctual.', weight: '500', style: 'light', bg: '#f5efe0' },
   'Event invite': { text: 'YOU ARE INVITED\n\nEvent name\n\nDate:\nTime:\nVenue:', align: 'center', ratio: '1920', bg: '#15202b' },
   'Birthday wish': { text: 'Happy Birthday\n\nName\n\nWishing you long life and prosperity.', font: 'serif', align: 'center', ratio: '1080', bg: '#7a1f2b' },
-  'Motivation': { text: 'Start before you are ready.\n\nImprove as you go.', weight: '700', size: '80' }
+  'Motivation': { text: 'Start before you are ready.\n\nImprove as you go.', weight: '700', size: '120' }
 };
 for (const n of Object.keys(templates)) $('template').add(new Option(n, n));
 $('template').onchange = async () => {
