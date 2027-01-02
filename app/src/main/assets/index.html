@@ -42,7 +42,7 @@ summary{font-weight:700}
 <body>
 <div id="prev"><canvas id="c" width="1080" height="1350"></canvas></div>
 <label>Template<select id="template"><option value="">Choose a template</option></select></label>
-<label>Style<select id="style"><option value="dark">Black</option><option value="light">White</option></select></label>
+<label>Style<select id="style"><option value="dark">Black</option><option value="light">White</option><option value="note">Paper note</option></select></label>
 <label>Text<textarea id="text" rows="7">Type your post here.
 
 Leave an empty line between ideas.</textarea></label>
@@ -50,6 +50,10 @@ Leave an empty line between ideas.</textarea></label>
 <label>Handle<input id="handle" placeholder="@yourhandle"></label>
 <label>Photo<input id="photo" type="file" accept="image/*"></label>
 <button id="nophoto">Remove photo</button>
+<div id="noteOpts" hidden>
+<label>Background picture for the note<input id="backFile" type="file" accept="image/*"></label>
+<button id="noback">Use the drawn sky</button>
+</div>
 <label><input id="tick" type="checkbox"> Tick</label>
 <details>
 <summary>Customize</summary>
@@ -92,7 +96,7 @@ const keep = ['style', 'text', 'name', 'handle', ...custom];
 const colors = ['bg', 'fg', 'sub', 'blue'];
 const palette = ['#000000', '#ffffff', '#15202b', '#f5efe0', '#0b3d2e', '#7a1f2b', '#1d9bf0', '#ffd400', '#888888'];
 const tickPalette = ['#16a34a', '#000000', '#ffffff', '#ffd400', '#7a1f2b', '#888888'];
-let img = null;
+let img = null, back = null;
 
 function ask(title, text, action, danger) {
   $('askTitle').textContent = title;
@@ -145,11 +149,96 @@ function fit(text, weight, size, width, font) {
   while (x.measureText(text).width > width && size > 8) x.font = weight + ' ' + (--size) + 'px ' + font;
 }
 
+function noise(n) {
+  const v = Math.sin(n * 12.9898) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function drawNote(H) {
+  if (back) {
+    const k = Math.max(1080 / back.width, H / back.height);
+    const w = back.width * k, h = back.height * k;
+    x.drawImage(back, (1080 - w) / 2, (H - h) / 2, w, h);
+  } else {
+    const sky = x.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#5fa8e8');
+    sky.addColorStop(0.75, '#e4f1fb');
+    x.fillStyle = sky;
+    x.fillRect(0, 0, 1080, H);
+    for (let i = 0; i < 90; i++) {
+      const cx = noise(i) * 1080, cy = H * 0.15 + noise(i + 100) * H * 0.6, r = 40 + noise(i + 200) * 110;
+      const cloud = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      cloud.addColorStop(0, 'rgba(255,255,255,0.45)');
+      cloud.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = cloud;
+      x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    }
+    for (let i = 0; i < 220; i++) {
+      x.fillStyle = ['#2f5d46', '#3f7250', '#5b8a4e', '#274c3f'][i % 4];
+      x.beginPath();
+      x.arc(noise(i + 300) * 1080, H - noise(i + 600) * H * 0.11, 18 + noise(i + 900) * 34, 0, Math.PI * 2);
+      x.fill();
+    }
+  }
+
+  const pw = 860, left = 110, text = $('text').value.trim().toUpperCase();
+  let size = Math.min(+$('size').value, 90), lines;
+  for (;;) {
+    x.font = '700 ' + size + 'px casual, cursive';
+    lines = wrap(text, pw - 140);
+    if (lines.length * size * 1.35 <= H * 0.6 || size <= 12) break;
+    size -= 1;
+  }
+  const ph = Math.max(300, lines.length * size * 1.35 + 130), top = (H - ph) / 2;
+
+  x.save();
+  x.translate(540, H / 2);
+  x.rotate(-0.025);
+  x.translate(-540, -H / 2);
+  x.beginPath();
+  x.moveTo(left, top);
+  for (let i = 1; i <= 40; i++) x.lineTo(left + pw * i / 40, top + noise(i) * 14);
+  for (let i = 1; i <= 16; i++) x.lineTo(left + pw + noise(i + 40) * 22 - 8, top + ph * i / 16);
+  for (let i = 39; i >= 0; i--) x.lineTo(left + pw * i / 40, top + ph - noise(i + 60) * 14);
+  for (let i = 15; i > 0; i--) x.lineTo(left + noise(i + 110) * 22 - 14, top + ph * i / 16);
+  x.closePath();
+  x.shadowColor = 'rgba(0,0,0,0.28)';
+  x.shadowBlur = 28;
+  x.shadowOffsetY = 14;
+  x.fillStyle = pick('bg', '#efd9a7');
+  x.fill();
+  x.shadowColor = 'transparent';
+  x.fillStyle = 'rgba(120,85,30,0.09)';
+  for (let i = 0; i < 500; i++) x.fillRect(left + noise(i + 1000) * (pw - 8), top + 12 + noise(i + 2000) * (ph - 30), 3, 3);
+  x.fillStyle = pick('fg', '#1b140c');
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = '700 ' + size + 'px casual, cursive';
+  const first = H / 2 - (lines.length - 1) * size * 1.35 / 2;
+  lines.forEach((l, i) => x.fillText(l, 540, first + i * size * 1.35));
+  x.restore();
+
+  const handle = $('handle').value.trim();
+  if (handle) {
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    fit(handle, '700', 36, 900, 'sans-serif');
+    x.shadowColor = 'rgba(0,0,0,0.7)';
+    x.shadowBlur = 10;
+    x.fillStyle = '#fff';
+    x.fillText(handle, 540, H - 60);
+    x.shadowColor = 'transparent';
+  }
+}
+
 function draw() {
   for (const id of ['size', 'space', 'margin']) $(id + 'V').textContent = $(id).value;
   const dark = $('style').value === 'dark';
   const H = +$('ratio').value, m = +$('margin').value, W = 1080 - 2 * m;
   if (c.height !== H) c.height = H;
+  const note = $('style').value === 'note';
+  $('noteOpts').hidden = !note;
+  if (note) { drawNote(H); return; }
   const fg = pick('fg', dark ? '#fff' : '#000');
   const font = $('font').value, weight = $('weight').value, gapY = +$('space').value;
   x.textAlign = 'left';
@@ -309,7 +398,41 @@ $('nophoto').onclick = async () => {
   draw();
 };
 
+$('backFile').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(i.width, i.height));
+      const t = document.createElement('canvas');
+      t.width = Math.round(i.width * k);
+      t.height = Math.round(i.height * k);
+      t.getContext('2d').drawImage(i, 0, 0, t.width, t.height);
+      const data = t.toDataURL('image/jpeg', 0.85);
+      store('back', data);
+      loadBack(data);
+    };
+    i.src = r.result;
+  };
+  r.readAsDataURL(f);
+};
+$('noback').onclick = () => {
+  back = null;
+  $('backFile').value = '';
+  try { localStorage.removeItem('back'); } catch (e) {}
+  draw();
+};
+function loadBack(src) {
+  const i = new Image();
+  i.onload = () => { back = i; draw(); };
+  i.src = src;
+}
+try { const b = localStorage.getItem('back'); if (b) loadBack(b); } catch (e) {}
+
 const templates = {
+  'Paper note': { text: 'A great future does not require a great past.', style: 'note' },
   'Sermon quote': { text: '"Write the quote here."\n\nBible reference\nSunday service', font: 'serif', align: 'center', bg: '#0b3d2e', fg: '#f5efe0', sub: '#f5efe0' },
   'Business flyer': { text: 'NOW AVAILABLE\n\nProduct or service name\nPrice: N0,000\n\nCall or WhatsApp: 000 0000 0000', weight: '700', align: 'center', ratio: '1080', style: 'light' },
   'Campus notice': { text: 'NOTICE\n\nSubject:\nDate:\nTime:\nVenue:\n\nPlease be punctual.', weight: '500', style: 'light', bg: '#f5efe0' },
